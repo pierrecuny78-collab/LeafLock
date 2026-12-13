@@ -1,5 +1,8 @@
 package com.leafvibe.leaflock
 import android.os.Bundle
+import android.content.ClipData
+import android.content.Context
+import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -8,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
@@ -37,7 +41,7 @@ class MainActivity:ComponentActivity(){
   val raw=runCatching{JSONArray(prefs.getString("records","[]"))}.getOrElse{JSONArray()}
   val initial=(0 until raw.length()).mapNotNull{i->raw.optJSONObject(i)?.let{o->runCatching{Triple(o.getLong("id"),o.getString("name"),decrypt(o.getString("secret")))}.getOrNull()}}
   setContent{
-   var query by remember{mutableStateOf("")};var name by remember{mutableStateOf("")};var secret by remember{mutableStateOf("")};var category by remember{mutableStateOf("Personnel")};var collection by remember{mutableStateOf("Mes éléments")}
+   var query by remember{mutableStateOf("")};var name by remember{mutableStateOf("")};var secret by remember{mutableStateOf("")};var category by remember{mutableStateOf("Personnel")};var collection by remember{mutableStateOf("Mes éléments")};var reveal by remember{mutableStateOf(false)};val context=LocalContext.current
    val records= remember{mutableStateListOf<Triple<Long,String,String>>().apply{addAll(initial)}}
    fun save(){val a=JSONArray();records.forEach{a.put(JSONObject().put("id",it.first).put("name",it.second).put("secret",encrypt(it.third)))};prefs.edit().putString("records",a.toString()).apply()}
    MaterialTheme(colorScheme=darkColorScheme(primary=accent,background=Color(0xFF0F1B2B),surface=Color(0xFF192A3D))){
@@ -50,7 +54,15 @@ class MainActivity:ComponentActivity(){
      item{OutlinedTextField(collection,{collection=it},Modifier.fillMaxWidth(),label={Text("Collection")},singleLine=true)}
      item{Button(onClick={if(name.isNotBlank()&&secret.isNotBlank()){records.add(0,Triple(System.currentTimeMillis(),name.trim(),secret));save();name="";secret=""}},modifier=Modifier.fillMaxWidth()){Text("Enregistrer")}}
      item{Text(if("LeafLock"=="LeafLock")"Éléments protégés" else "Mon dictionnaire",color=accent,style=MaterialTheme.typography.titleLarge)}
-     items(records.filter{it.second.contains(query,true)||it.third.contains(query,true)}){r->Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF192A3D))){Column(Modifier.padding(14.dp)){Text(r.second,color=Color.White,style=MaterialTheme.typography.titleMedium);Text(r.third,color=Color.LightGray);TextButton(onClick={records.remove(r);save()}){Text("Supprimer",color=accent)}}}}
+     items(records.filter{it.second.contains(query,true)||it.third.contains(query,true)}){r->Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF192A3D))){Column(Modifier.padding(14.dp)){
+ Text(r.second,color=Color.White,style=MaterialTheme.typography.titleMedium)
+ Text(if(reveal)r.third else "••••••••••••",color=Color.LightGray)
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+  TextButton(onClick={reveal=!reveal}){Text(if(reveal)"Masquer" else "Afficher",color=accent)}
+  TextButton(onClick={(context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("LeafLock",r.third))}){Text("Copier",color=accent)}
+  TextButton(onClick={records.remove(r);save()}){Text("Supprimer",color=accent)}
+ }
+}}}
      item{Text(if("LeafLock"=="LeafLock")"Les données sont chiffrées avec AES-GCM et une clé Android Keystore propre à l'appareil. Sauvegarde/export chiffré à ajouter avant tout changement d'appareil." else "Ajoute tes définitions, expressions, exemples et classe-les. Le contenu est conservé sur cet appareil.",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)}
     }}
    }
