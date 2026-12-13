@@ -26,6 +26,7 @@ import android.util.Base64
 
 private val accent=Color(0xFF22C55E)
 private const val alias="leaflock_aes"
+data class VaultEntry(val id:Long,val name:String,val secret:String,val category:String,val subcategory:String,val collection:String)
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
   val prefs=getSharedPreferences("leaflock",MODE_PRIVATE)
@@ -39,11 +40,11 @@ class MainActivity:ComponentActivity(){
   fun encrypt(s:String):String {val c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());val iv=c.iv;val data=c.doFinal(s.toByteArray(Charsets.UTF_8));return Base64.encodeToString(iv+data,Base64.NO_WRAP)}
   fun decrypt(s:String):String {val all=Base64.decode(s,Base64.NO_WRAP);val iv=all.copyOfRange(0,12);val data=all.copyOfRange(12,all.size);val c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,iv));return String(c.doFinal(data),Charsets.UTF_8)}
   val raw=runCatching{JSONArray(prefs.getString("records","[]"))}.getOrElse{JSONArray()}
-  val initial=(0 until raw.length()).mapNotNull{i->raw.optJSONObject(i)?.let{o->runCatching{Triple(o.getLong("id"),o.getString("name"),decrypt(o.getString("secret")))}.getOrNull()}}
+  val initial=(0 until raw.length()).mapNotNull{i->raw.optJSONObject(i)?.let{o->runCatching{VaultEntry(o.getLong("id"),o.getString("name"),decrypt(o.getString("secret")),o.optString("category","Personnel"),o.optString("subcategory","Général"),o.optString("collection","Mes éléments"))}.getOrNull()}}
   setContent{
-   var query by remember{mutableStateOf("")};var name by remember{mutableStateOf("")};var secret by remember{mutableStateOf("")};var category by remember{mutableStateOf("Personnel")};var collection by remember{mutableStateOf("Mes éléments")};var reveal by remember{mutableStateOf(false)};val context=LocalContext.current
-   val records= remember{mutableStateListOf<Triple<Long,String,String>>().apply{addAll(initial)}}
-   fun save(){val a=JSONArray();records.forEach{a.put(JSONObject().put("id",it.first).put("name",it.second).put("secret",encrypt(it.third)))};prefs.edit().putString("records",a.toString()).apply()}
+   var query by remember{mutableStateOf("")};var name by remember{mutableStateOf("")};var secret by remember{mutableStateOf("")};var category by remember{mutableStateOf("Personnel")};var subcategory by remember{mutableStateOf("Général")};var collection by remember{mutableStateOf("Mes éléments")};var reveal by remember{mutableStateOf(false)};val context=LocalContext.current
+   val records= remember{mutableStateListOf<VaultEntry>().apply{addAll(initial)}}
+   fun save(){val a=JSONArray();records.forEach{a.put(JSONObject().put("id",it.id).put("name",it.name).put("secret",encrypt(it.secret)).put("category",it.category).put("subcategory",it.subcategory).put("collection",it.collection))};prefs.edit().putString("records",a.toString()).apply()}
    MaterialTheme(colorScheme=darkColorScheme(primary=accent,background=Color(0xFF0F1B2B),surface=Color(0xFF192A3D))){
     Scaffold(containerColor=Color(0xFF0F1B2B)){pad->LazyColumn(Modifier.fillMaxSize().padding(pad).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
      item{Text("LeafLock",style=MaterialTheme.typography.headlineMedium,color=Color.White);Text("Coffre-fort chiffré · stockage local",color=accent)}
@@ -51,15 +52,17 @@ class MainActivity:ComponentActivity(){
      item{OutlinedTextField(name,{name=it},Modifier.fillMaxWidth(),label={Text(if("LeafLock"=="LeafLock")"Nom du compte / élément" else "Mot ou expression")})}
      item{OutlinedTextField(secret,{secret=it},Modifier.fillMaxWidth(),label={Text(if("LeafLock"=="LeafLock")"Mot de passe / note secrète" else "Définition / explication")})}
      item{OutlinedTextField(category,{category=it},Modifier.fillMaxWidth(),label={Text("Catégorie")},singleLine=true)}
+     item{OutlinedTextField(subcategory,{subcategory=it},Modifier.fillMaxWidth(),label={Text("Sous-catégorie")},singleLine=true)}
      item{OutlinedTextField(collection,{collection=it},Modifier.fillMaxWidth(),label={Text("Collection")},singleLine=true)}
-     item{Button(onClick={if(name.isNotBlank()&&secret.isNotBlank()){records.add(0,Triple(System.currentTimeMillis(),name.trim(),secret));save();name="";secret=""}},modifier=Modifier.fillMaxWidth()){Text("Enregistrer")}}
+     item{Button(onClick={if(name.isNotBlank()&&secret.isNotBlank()){records.add(0,VaultEntry(System.currentTimeMillis(),name.trim(),secret,category.trim(),subcategory.trim(),collection.trim()));save();name="";secret=""}},modifier=Modifier.fillMaxWidth()){Text("Enregistrer")}}
      item{Text(if("LeafLock"=="LeafLock")"Éléments protégés" else "Mon dictionnaire",color=accent,style=MaterialTheme.typography.titleLarge)}
-     items(records.filter{it.second.contains(query,true)||it.third.contains(query,true)}){r->Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF192A3D))){Column(Modifier.padding(14.dp)){
- Text(r.second,color=Color.White,style=MaterialTheme.typography.titleMedium)
- Text(if(reveal)r.third else "••••••••••••",color=Color.LightGray)
+     items(records.filter{it.name.contains(query,true)||it.secret.contains(query,true)||it.category.contains(query,true)||it.subcategory.contains(query,true)||it.collection.contains(query,true)}){r->Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF192A3D))){Column(Modifier.padding(14.dp)){
+ Text(r.name,color=Color.White,style=MaterialTheme.typography.titleMedium)
+ Text("${r.category} › ${r.subcategory} · ${r.collection}",color=accent,style=MaterialTheme.typography.labelSmall)
+ Text(if(reveal)r.secret else "••••••••••••",color=Color.LightGray)
  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
   TextButton(onClick={reveal=!reveal}){Text(if(reveal)"Masquer" else "Afficher",color=accent)}
-  TextButton(onClick={(context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("LeafLock",r.third))}){Text("Copier",color=accent)}
+  TextButton(onClick={(context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("LeafLock",r.secret))}){Text("Copier",color=accent)}
   TextButton(onClick={records.remove(r);save()}){Text("Supprimer",color=accent)}
  }
 }}}
