@@ -1,0 +1,44 @@
+name: Android APK build
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Compile debug APK
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Upload APK and app icon
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.repository.name }}-debug-apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/src/main/res/drawable/ic_leaf_app.xml
+          if-no-files-found: error
+          retention-days: 90
