@@ -4,6 +4,24 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val leafLockSigningEnv = listOf(
+    "LEAFLOCK_KEYSTORE_FILE",
+    "LEAFLOCK_KEYSTORE_PASSWORD",
+    "LEAFLOCK_KEY_ALIAS",
+    "LEAFLOCK_KEY_PASSWORD",
+).associateWith { System.getenv(it) }
+
+val leafLockSigningValues = leafLockSigningEnv.values
+val leafLockSigningConfigured = leafLockSigningValues.all { !it.isNullOrBlank() }
+val leafLockSigningPartiallyConfigured =
+    leafLockSigningValues.any { !it.isNullOrBlank() } && !leafLockSigningConfigured
+
+if (leafLockSigningPartiallyConfigured) {
+    throw GradleException(
+        "LeafLock Release signing is partially configured. Provide all four LEAFLOCK_* environment variables or none."
+    )
+}
+
 android {
     namespace = "com.leafvibe.leaflock"
     compileSdk = 35
@@ -16,6 +34,17 @@ android {
         versionName = "0.2.0"
     }
 
+    signingConfigs {
+        if (leafLockSigningConfigured) {
+            create("releaseStable") {
+                storeFile = file(leafLockSigningEnv.getValue("LEAFLOCK_KEYSTORE_FILE")!!)
+                storePassword = leafLockSigningEnv.getValue("LEAFLOCK_KEYSTORE_PASSWORD")
+                keyAlias = leafLockSigningEnv.getValue("LEAFLOCK_KEY_ALIAS")
+                keyPassword = leafLockSigningEnv.getValue("LEAFLOCK_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -24,9 +53,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Aucune clé de signature n'est stockée dans le dépôt. La Release
-            // compilée par CI reste donc non signée tant qu'une clé personnelle
-            // n'est pas fournie via les secrets GitHub Actions.
+            if (leafLockSigningConfigured) {
+                signingConfig = signingConfigs.getByName("releaseStable")
+            }
+            // Sans les quatre variables d'environnement, la Release reste explicitement non signée.
         }
     }
 
