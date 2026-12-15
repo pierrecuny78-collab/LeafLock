@@ -50,6 +50,9 @@ jobs:
         shell: bash
         env:
           LEAFLOCK_KEYSTORE_BASE64: ${{ secrets.LEAFLOCK_KEYSTORE_BASE64 }}
+          LEAFLOCK_KEYSTORE_PASSWORD: ${{ secrets.LEAFLOCK_KEYSTORE_PASSWORD }}
+          LEAFLOCK_KEY_ALIAS: ${{ secrets.LEAFLOCK_KEY_ALIAS }}
+          LEAFLOCK_KEY_PASSWORD: ${{ secrets.LEAFLOCK_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           present=0
