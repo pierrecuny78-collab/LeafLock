@@ -74,9 +74,7 @@ jobs:
           chmod 600 "$keyfile"
           test -s "$keyfile"
           echo "LEAFLOCK_KEYSTORE_FILE=$keyfile" >> "$GITHUB_ENV"
-          echo "LEAFLOCK_KEYSTORE_PASSWORD=${{ secrets.LEAFLOCK_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
-          echo "LEAFLOCK_KEY_ALIAS=${{ secrets.LEAFLOCK_KEY_ALIAS }}" >> "$GITHUB_ENV"
-          echo "LEAFLOCK_KEY_PASSWORD=${{ secrets.LEAFLOCK_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          printf '%s\n' "LEAFLOCK_KEYSTORE_PASSWORD=$LEAFLOCK_KEYSTORE_PASSWORD" "LEAFLOCK_KEY_ALIAS=$LEAFLOCK_KEY_ALIAS" "LEAFLOCK_KEY_PASSWORD=$LEAFLOCK_KEY_PASSWORD" >> "$GITHUB_ENV"
           echo "enabled=true" >> "$GITHUB_OUTPUT"
 
       - name: Run unit tests
